@@ -1,0 +1,85 @@
+                                    INTERNET
+                                        
+    User's Computer                     │
+    ┌──────────┐                        │
+    │ Browser  │                        │
+    │          │                        │
+    └────┬─────┘                        │
+         │                              │
+         │ 1. Types www.foobar.com      │
+         ▼                              │
+    ┌──────────┐                        │
+    │   DNS    │                        │
+    │  Server  │                        │
+    └────┬─────┘                        │
+         │                              │
+         │ 2. Returns IP: 8.8.8.8       │
+         ▼                              │
+         ─────────────────────────────────
+                        │
+                        │ 3. HTTP Request
+                        ▼
+         ┌─────────────────────────────────────┐
+         │         SERVER (IP: 8.8.8.8)        │
+         │                                     │
+         │  ┌─────────────────────────────┐   │
+         │  │      WEB SERVER (Nginx)     │   │
+         │  │      - Handles HTTP         │   │
+         │  │      - Serves static files  │   │
+         │  └──────────────┬──────────────┘   │
+         │                 │                   │
+         │                 │ 4. Forward request│
+         │                 ▼                   │
+         │  ┌─────────────────────────────┐   │
+         │  │     APPLICATION SERVER      │   │
+         │  │     - Runs business logic   │   │
+         │  │     - Processes requests    │   │
+         │  │                             │   │
+         │  │  ┌───────────────────────┐  │   │
+         │  │  │   APPLICATION FILES   │  │   │
+         │  │  │   (Code Base)         │  │   │
+         │  │  └───────────────────────┘  │   │
+         │  └──────────────┬──────────────┘   │
+         │                 │                   │
+         │                 │ 5. Query data     │
+         │                 ▼                   │
+         │  ┌─────────────────────────────┐   │
+         │  │      DATABASE (MySQL)       │   │
+         │  │      - Stores user data     │   │
+         │  │      - Stores content       │   │
+         │  └─────────────────────────────┘   │
+         │                                     │
+         └─────────────────────────────────────┘
+                        │
+                        │ 6. HTTP Response
+                        ▼
+                   User's Browser
+                   (Displays website)
+
+Request Flow
+
+User types www.foobar.com in their browser
+DNS lookup - Browser asks DNS server "What is the IP for www.foobar.com?"
+DNS responds with 8.8.8.8
+Browser sends HTTP request to 8.8.8.8
+Nginx receives request and forwards to application server
+Application server processes the request using the code base
+Database is queried if needed (user data, content, etc.)
+Response travels back through application server → Nginx → User's browser
+
+
+Specifics About This Infrastructure
+
+Server: A physical or virtual computer that provides services to other computers (clients). It runs 24/7 and hosts all the components needed for the website.
+Domain Name: A human-readable address (foobar.com) that maps to the server's IP address. It's easier to remember than 8.8.8.8.
+www DNS Record: The www in www.foobar.com is a CNAME or A record. An A record points directly to an IP address (8.8.8.8). It tells DNS where to find the server.
+Web Server (Nginx): Handles HTTP/HTTPS requests, serves static content (HTML, CSS, images), and forwards dynamic requests to the application server. It's the "front door."
+Application Server: Runs the business logic (Python, PHP, Node.js, etc.). It processes user requests, makes decisions, and generates dynamic content.
+Database (MySQL): Stores and retrieves data persistently - user accounts, posts, products, etc. The application server queries it when needed.
+Communication Protocol: The server communicates with the user's computer using HTTP (port 80) or HTTPS (port 443) over TCP/IP.
+
+Issues With This Infrastructure
+
+SPOF (Single Point of Failure): Everything is on ONE server. If it crashes, the entire website goes down. No backup, no redundancy.
+Downtime During Maintenance: When deploying new code or restarting Nginx, the website becomes unavailable. Users see errors during updates.
+Cannot Scale: If traffic increases (thousands of users), one server can't handle it. CPU, RAM, and bandwidth have limits. No way to distribute the load.

@@ -1,0 +1,230 @@
+                                      INTERNET
+                                          
+      User's Computer                     │
+      ┌──────────┐                        │
+      │ Browser  │                        │
+      └────┬─────┘                        │
+           │                              │
+           │ HTTPS Request                │
+           ▼                              │
+    ════════════════════════════════════════════
+                         │
+                         ▼
+    ┌─────────────────────────────────────────────┐
+    │         LOAD BALANCER CLUSTER               │
+    │                                             │
+    │  ┌─────────────┐     ┌─────────────┐       │
+    │  │ HAproxy 1   │◄───►│ HAproxy 2   │       │
+    │  │  (ACTIVE)   │     │  (STANDBY)  │       │
+    │  └─────────────┘     └─────────────┘       │
+    │                                             │
+    │        Heartbeat / Failover                 │
+    └──────────────────┬──────────────────────────┘
+                       │
+                       ▼
+    ┌─────────────────────────────────────────────┐
+    │              WEB SERVER TIER                │
+    │                                             │
+    │  ┌─────────────┐     ┌─────────────┐       │
+    │  │   Nginx 1   │     │   Nginx 2   │       │
+    │  │             │     │             │       │
+    │  │ Static files│     │ Static files│       │
+    │  │ HTML/CSS/JS │     │ HTML/CSS/JS │       │
+    │  └──────┬──────┘     └──────┬──────┘       │
+    │         │                   │               │
+    └─────────┼───────────────────┼───────────────┘
+              │                   │
+              ▼                   ▼
+    ┌─────────────────────────────────────────────┐
+    │           APPLICATION SERVER TIER           │
+    │                                             │
+    │  ┌─────────────┐     ┌─────────────┐       │
+    │  │  App Server │     │  App Server │       │
+    │  │      1      │     │      2      │       │
+    │  │             │     │             │       │
+    │  │  Flask/     │     │  Flask/     │       │
+    │  │  Node.js    │     │  Node.js    │       │
+    │  │             │     │             │       │
+    │  │ ┌─────────┐ │     │ ┌─────────┐ │       │
+    │  │ │  Code   │ │     │ │  Code   │ │       │
+    │  │ │  Base   │ │     │ │  Base   │ │       │
+    │  │ └─────────┘ │     │ └─────────┘ │       │
+    │  └──────┬──────┘     └──────┬──────┘       │
+    │         │                   │               │
+    └─────────┼───────────────────┼───────────────┘
+              │                   │
+              ▼                   ▼
+    ┌─────────────────────────────────────────────┐
+    │             DATABASE SERVER TIER            │
+    │                                             │
+    │  ┌─────────────┐     ┌─────────────┐       │
+    │  │   MySQL     │     │   MySQL     │       │
+    │  │   PRIMARY   │────►│   REPLICA   │       │
+    │  │             │     │             │       │
+    │  │  (Writes)   │     │  (Reads)    │       │
+    │  └─────────────┘     └─────────────┘       │
+    │                                             │
+    │            Replication                      │
+    └─────────────────────────────────────────────┘
+
+Component Summary
+Load Balancer (2 servers, clustered): Distribute traffic, provide failover
+Web Server (2 servers): Serve static content (HTML, CSS, JS, images)
+Application Server (2 servers): Run business logic, process requests
+Database (2 servers): Store and retrieve data
+
+Why Each Element Is Added
+1. Additional Load Balancer (HAproxy Cluster)
+
+┌─────────────┐     ┌─────────────┐
+│ HAproxy 1   │◄───►│ HAproxy 2   │
+│  (ACTIVE)   │     │  (STANDBY)  │
+└─────────────┘     └─────────────┘
+     │                    │
+     │   Heartbeat        │
+     │   (constant        │
+     │    health check)   │
+     │                    │
+     ▼                    ▼
+If ACTIVE fails ───► STANDBY takes over immediately
+
+Eliminates SPOF: Previously, single load balancer was a single point of failure. If it crashed, entire site went down.
+High Availability: Cluster configuration means one is ACTIVE, one is STANDBY. If active fails, standby takes over automatically (failover).
+Zero Downtime: Users don't notice when failover happens - traffic continues seamlessly.
+Maintenance: Can update one LB (load balancer) while the other handles traffic.
+
+2. Dedicated Web Servers (Nginx)
+┌─────────────────────────────────┐
+│        WEB SERVER TIER          │
+│                                 │
+│  Handles:                       │
+│  ✅ Static files (HTML, CSS, JS)│
+│  ✅ Images, videos, fonts       │
+│  ✅ SSL termination             │
+│  ✅ Compression (gzip)          │
+│  ✅ Caching                     │
+│                                 │
+│  Does NOT handle:               │
+│  ❌ Business logic              │
+│  ❌ Database queries            │
+│  ❌ User authentication         │
+└─────────────────────────────────┘
+
+Optimized for static content: Nginx is extremely fast at serving files - much faster than application servers.
+Reduces load on app servers: App servers don't waste resources serving images and CSS.
+Independent scaling: Can add more web servers during traffic spikes without adding app servers.
+Caching: Web servers can cache static content in memory for faster delivery.
+
+3. Dedicated Application Servers
+┌─────────────────────────────────┐
+│     APPLICATION SERVER TIER     │
+│                                 │
+│  Handles:                       │
+│  ✅ Business logic              │
+│  ✅ User authentication         │
+│  ✅ API endpoints               │
+│  ✅ Data processing             │
+│  ✅ Database queries            │
+│                                 │
+│  Does NOT handle:               │
+│  ❌ Serving static files        │
+│  ❌ SSL encryption              │
+│  ❌ Data storage                │
+└─────────────────────────────────┘
+
+Dedicated resources: All CPU and RAM dedicated to running application code - not shared with database or web server.
+Independent scaling: If application logic is the bottleneck, add more app servers without touching other tiers.
+Easier debugging: Problems isolated to one tier - easier to identify if issue is in code vs database vs web server.
+Different optimization: App servers optimized for processing, not for I/O or storage.
+
+4. Dedicated Database Servers
+┌─────────────────────────────────┐
+│       DATABASE SERVER TIER      │
+│                                 │
+│  Handles:                       │
+│  ✅ Data storage                │
+│  ✅ Data retrieval              │
+│  ✅ Query optimization          │
+│  ✅ Data integrity              │
+│  ✅ Backups                     │
+│                                 │
+│  Does NOT handle:               │
+│  ❌ Application logic           │
+│  ❌ User requests               │
+│  ❌ File serving                │
+└─────────────────────────────────┘
+
+Dedicated resources: Databases need lots of RAM for caching and fast disk I/O. Dedicated servers can be optimized for this.
+Security: Database isolated from internet-facing servers. Even if web server is compromised, database is protected.
+Independent scaling: Can upgrade database hardware without affecting other tiers.
+Specialized hardware: Can use SSDs, more RAM, optimized storage configurations specifically for database needs.
+
+Web Server vs Application Server
+Purpose:
+Web Server: Serve static content
+App Server: Run dynamic code
+Content:
+Web Server: HTML, CSS, JS, images
+App Server: API responses, processed data
+Speed:
+Web Server: Very fast (just reads files)
+App Server: Slower (runs logic)
+Resources:
+Web Server: Low CPU, high I/O
+App Server: High CPU, high RAM
+Examples:
+Web Servers: Nginx, Apache
+App Servers: Flask, Django, Node.js, Express
+Scaling:
+Web Server: Scale for traffic volume
+App Server: Scale for processing power
+
+How they work together:
+
+User Request: GET /profile/123
+                │
+                ▼
+┌─────────────────────────────┐
+│         WEB SERVER          │
+│                             │
+│  Is this a static file?     │
+│  /images/logo.png → YES     │──────► Serve directly (fast!)
+│  /profile/123 → NO          │
+│                             │
+└──────────────┬──────────────┘
+               │
+               │ Forward to app server
+               ▼
+┌─────────────────────────────┐
+│      APPLICATION SERVER     │
+│                             │
+│  Process request            │
+│  Query database             │
+│  Run business logic         │
+│  Generate response          │
+│                             │
+└──────────────┬──────────────┘
+               │
+               │ Return response
+               ▼
+         User sees profile
+
+Benefits of Split Architecture
+Independent Scaling: Scale each tier based on its specific bottleneck
+Resource Optimization: Each server optimized for its specific task
+Easier Maintenance: Update one tier without affecting others
+Better Security: Database isolated from public-facing servers
+Fault Isolation: Problem in one tier doesn't crash entire system
+Team Specialization: Different teams can work on different tiers
+
+BEFORE (all-in-one):          AFTER (split):
+                              
+┌─────────────┐               ┌─────┐ ┌─────┐ ┌─────┐
+│ Everything  │               │ Web │ │ App │ │ DB  │
+│ competing   │       →       │     │ │     │ │     │
+│ for         │               │Scale│ │Scale│ │Scale│
+│ resources   │               │ x3  │ │ x2  │ │ x1  │
+└─────────────┘               └─────┘ └─────┘ └─────┘
+
+Can't scale               Scale what you need
+individually              independently

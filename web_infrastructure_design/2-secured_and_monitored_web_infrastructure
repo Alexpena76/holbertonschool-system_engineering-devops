@@ -1,0 +1,259 @@
+                                      INTERNET
+                                          
+      User's Computer                     │
+      ┌──────────┐                        │
+      │ Browser  │                        │
+      │  🔒 HTTPS│                        │
+      └────┬─────┘                        │
+           │                              │
+           │ 1. Types https://www.foobar.com
+           ▼                              │
+      ┌──────────┐                        │
+      │   DNS    │                        │
+      │  Server  │ Returns IP: 8.8.8.8    │
+      └────┬─────┘                        │
+           │                              │
+           ▼                              │
+    ════════════════════════════════════════════
+                         │
+                         │ HTTPS Request (Encrypted)
+                         ▼
+              ┌───────────────────┐
+              │    FIREWALL 1     │
+              │  (Load Balancer)  │
+              └─────────┬─────────┘
+                        │
+                        ▼
+    ┌─────────────────────────────────────────────┐
+    │           LOAD BALANCER (HAproxy)           │
+    │               IP: 8.8.8.8                   │
+    │                                             │
+    │  🔒 SSL Certificate (www.foobar.com)        │
+    │  📊 Monitoring Client 1                     │
+    │                                             │
+    └──────────────────┬──────────────────────────┘
+                       │
+          ┌────────────┴────────────┐
+          │                         │
+          ▼                         ▼
+   ┌─────────────┐           ┌─────────────┐
+   │ FIREWALL 2  │           │ FIREWALL 3  │
+   └──────┬──────┘           └──────┬──────┘
+          │                         │
+          ▼                         ▼
+┌───────────────────┐       ┌───────────────────┐
+│     SERVER 1      │       │     SERVER 2      │
+│                   │       │                   │
+│ ┌───────────────┐ │       │ ┌───────────────┐ │
+│ │  Web Server   │ │       │ │  Web Server   │ │
+│ │   (Nginx)     │ │       │ │   (Nginx)     │ │
+│ └───────┬───────┘ │       │ └───────┬───────┘ │
+│         │         │       │         │         │
+│         ▼         │       │         ▼         │
+│ ┌───────────────┐ │       │ ┌───────────────┐ │
+│ │  Application  │ │       │ │  Application  │ │
+│ │    Server     │ │       │ │    Server     │ │
+│ │  ┌─────────┐  │ │       │ │  ┌─────────┐  │ │
+│ │  │  Code   │  │ │       │ │  │  Code   │  │ │
+│ │  │  Base   │  │ │       │ │  │  Base   │  │ │
+│ │  └─────────┘  │ │       │ │  └─────────┘  │ │
+│ └───────┬───────┘ │       │ └───────┬───────┘ │
+│         │         │       │         │         │
+│         ▼         │       │         ▼         │
+│ ┌───────────────┐ │       │ ┌───────────────┐ │
+│ │   Database    │ │       │ │   Database    │ │
+│ │   (MySQL)     │ │       │ │   (MySQL)     │ │
+│ │   PRIMARY     │◄┼───────┼─►  REPLICA      │ │
+│ └───────────────┘ │       │ └───────────────┘ │
+│                   │       │                   │
+│ 📊 Monitoring     │       │ 📊 Monitoring     │
+│    Client 2       │       │    Client 3       │
+│                   │       │                   │
+└───────────────────┘       └───────────────────┘
+
+                         │
+                         ▼
+              ┌───────────────────┐
+              │  MONITORING       │
+              │  SERVICE          │
+              │  (Sumologic)      │
+              │                   │
+              │  - Logs           │
+              │  - Metrics        │
+              │  - Alerts         │
+              └───────────────────┘
+
+Why Each Element Is Added
+Firewall 1 (Load Balancer): Protects the load balancer from unauthorized access. Only allows HTTPS traffic (port 443) from the internet. Blocks attacks before they reach the infrastructure.
+Firewall 2 & 3 (Servers): Protects each server individually. Only allows traffic from the load balancer. Blocks direct access attempts from the internet.
+SSL Certificate: Enables HTTPS encryption. Proves to users that www.foobar.com is legitimate (authentication). Required for modern web standards and SEO.
+Monitoring Client 1: Collects data from the load balancer: traffic volume, connection counts, response times, SSL handshake performance.
+Monitoring Client 2 & 3: Collects data from each server: CPU, RAM, disk usage, application errors, database performance, request logs.
+
+What Are Firewalls For?
+Firewalls act as security guards that control network traffic:
+ALLOWED:                          BLOCKED:
+✅ HTTPS (port 443)               ❌ SSH attempts from internet
+✅ Load balancer → Servers        ❌ Direct database access
+✅ Server → Database              ❌ Unknown IP addresses
+✅ Servers → Monitoring           ❌ Malicious traffic patterns
+
+Filter Traffic: Only allow specific ports and protocols
+Block Attacks: Stop DDoS, port scanning, brute force attempts
+Restrict Access: Only trusted sources can reach internal servers
+Log Activity: Record connection attempts for security analysis
+
+Why Is Traffic Served Over HTTPS?
+Encryption: Data between user and server is encrypted. Attackers can't read passwords, credit cards, or personal information even if they intercept the traffic.
+Authentication: SSL certificate proves the website is really www.foobar.com, not a fake imposter site (prevents phishing).
+Data Integrity: Ensures data isn't modified during transit. Attackers can't inject malicious code into the response.
+Trust & SEO: Browsers show 🔒 icon. Google ranks HTTPS sites higher. Users trust the site more.
+
+HTTP (Insecure):
+User ──── "password123" ──── Attacker can see ──── Server
+
+HTTPS (Secure):
+User ──── "x7#kL9$mQ2..." ──── Attacker sees gibberish ──── Server
+
+What Is Monitoring Used For?
+Performance Tracking: CPU usage, memory, response times, throughput
+Error Detection: Application crashes, failed requests, database errors
+Security Alerts: Unusual traffic patterns, failed login attempts, suspicious activity
+Capacity Planning: Know when you need more servers before problems occur
+Troubleshooting: Find the root cause when something goes wrong
+
+┌─────────────────┐
+│     SERVER      │
+│                 │
+│  ┌───────────┐  │         ┌──────────────────┐
+│  │Monitoring │  │         │                  │
+│  │  Client   │──┼────────►│  SUMOLOGIC       │
+│  │           │  │  PUSH   │  (Cloud Service) │
+│  └───────────┘  │         │                  │
+│        │        │         │  - Stores data   │
+│        │        │         │  - Analyzes logs │
+│        ▼        │         │  - Creates graphs│
+│   ┌─────────┐   │         │  - Sends alerts  │
+│   │ Collects│   │         │                  │
+│   │ - Logs  │   │         └──────────────────┘
+│   │ - Metrics│  │
+│   │ - Events│   │
+│   └─────────┘   │
+└─────────────────┘
+
+Collection Methods:
+Agent-based: A monitoring client (agent) runs on each server, collects metrics, and sends them to the monitoring service
+Log Shipping: Application and system logs are continuously sent to the monitoring service
+Metrics API: The agent exposes metrics that the monitoring service pulls periodically
+Push Model: Agents actively push data to the monitoring service (used by Sumologic)
+
+How To Monitor Web Server QPS (Queries Per Second)
+QPS = The number of requests your web server handles per second
+Steps to monitor:
+1. Configure NGINX to log requests:
+log_format custom '$remote_addr - $request_time';
+access_log /var/log/nginx/access.log custom;
+```
+
+2. **Monitoring client reads the logs:**
+   - Counts requests per second
+   - Sends data to Sumologic
+
+3. **Create a dashboard in Sumologic:**
+```
+Query: _sourceCategory=nginx/access
+| timeslice 1s
+| count by _timeslice
+```
+
+4. **Set up alerts:**
+   - Alert if QPS drops below 100 (possible outage)
+   - Alert if QPS exceeds 10,000 (possible DDoS or traffic spike)
+```
+Normal QPS:     ████████████████ 500/sec ✅
+Traffic Spike:  ████████████████████████████████ 5000/sec ⚠️
+Possible DDoS:  ████████████████████████████████████████ 50000/sec 🚨
+```
+
+---
+
+### Issues With This Infrastructure
+
+#### 1. SSL Termination At Load Balancer Level
+```
+User ────HTTPS (encrypted)────► Load Balancer ────HTTP (unencrypted)────► Servers
+                                     │
+                          SSL terminates here
+                                     │
+                         Traffic after this is PLAIN TEXT
+```
+
+| Problem | Explanation |
+|---------|-------------|
+| **Internal traffic is unencrypted** | After the load balancer decrypts, traffic to servers is plain HTTP. Anyone with access to the internal network can read it. |
+| **Compliance issues** | Some regulations require end-to-end encryption. SSL termination at load balancer may not comply. |
+| **Man-in-the-middle risk** | An attacker inside the network can intercept unencrypted traffic between load balancer and servers. |
+
+**Solution:** Use end-to-end encryption (re-encrypt traffic from load balancer to servers) or SSL passthrough.
+
+---
+
+#### 2. Only One MySQL Server Accepting Writes
+```
+                    ALL WRITES
+                        │
+                        ▼
+               ┌─────────────┐
+               │   PRIMARY   │ ← Single point of failure!
+               │   (MySQL)   │
+               └─────────────┘
+                        │
+                        ▼
+               ┌─────────────┐
+               │   REPLICA   │ ← Can only READ, not WRITE
+               └─────────────┘
+```
+
+| Problem | Explanation |
+|---------|-------------|
+| **SPOF for writes** | If the Primary database fails, the application cannot create, update, or delete any data. |
+| **Write bottleneck** | All write operations go to one server. Under heavy load, this becomes a performance bottleneck. |
+| **Failover delay** | Promoting Replica to Primary takes time. During this period, the app is partially down. |
+
+**Solution:** Multi-master replication, database clustering (MySQL Cluster, Galera), or managed database services with automatic failover.
+
+---
+
+#### 3. Servers With All Same Components
+```
+┌─────────────────────┐     ┌─────────────────────┐
+│      SERVER 1       │     │      SERVER 2       │
+│                     │     │                     │
+│  Nginx              │     │  Nginx              │
+│  + App Server       │     │  + App Server       │
+│  + Database         │     │  + Database         │
+│  + All competing    │     │  + All competing    │
+│    for resources!   │     │    for resources!   │
+└─────────────────────┘     └─────────────────────┘
+```
+
+| Problem | Explanation |
+|---------|-------------|
+| **Resource competition** | Database, web server, and application all compete for the same CPU, RAM, and disk I/O. A database query can slow down web requests. |
+| **Difficult to scale** | Can't scale just the database or just the web servers independently. Have to scale everything together. |
+| **Inefficient resource use** | One component might need more power (database needs RAM) while another doesn't. Can't optimize individually. |
+| **Security risk** | If web server is compromised, attacker has direct access to database on same machine. |
+| **Maintenance complexity** | Updating the database affects the entire server. Can't do rolling updates properly. |
+
+**Solution:** Separate components onto dedicated servers:
+```
+┌────────────┐   ┌────────────┐   ┌────────────┐
+│ Web Server │   │ App Server │   │  Database  │
+│   Tier     │   │    Tier    │   │    Tier    │
+│            │   │            │   │            │
+│  Nginx 1   │   │   App 1    │   │  Primary   │
+│  Nginx 2   │   │   App 2    │   │  Replica   │
+└────────────┘   └────────────┘   └────────────┘
+     ↑                ↑                ↑
+ Scale web        Scale app       Scale DB
+independently    independently   independently

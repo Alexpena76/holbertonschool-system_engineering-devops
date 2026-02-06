@@ -1,0 +1,130 @@
+                                      INTERNET
+                                          
+      User's Computer                     │
+      ┌──────────┐                        │
+      │ Browser  │                        │
+      └────┬─────┘                        │
+           │                              │
+           │ 1. Types www.foobar.com      │
+           ▼                              │
+      ┌──────────┐                        │
+      │   DNS    │                        │
+      │  Server  │ Returns IP: 8.8.8.8    │
+      └────┬─────┘                        │
+           │                              │
+           ▼                              │
+    ════════════════════════════════════════════
+                         │
+                         │ HTTP Request
+                         ▼
+    ┌─────────────────────────────────────────────┐
+    │           LOAD BALANCER (HAproxy)           │
+    │               IP: 8.8.8.8                   │
+    │                                             │
+    │  Algorithm: Round Robin                     │
+    │  Setup: Active-Active                       │
+    └──────────────────┬──────────────────────────┘
+                       │
+          ┌────────────┴────────────┐
+          │                         │
+          ▼                         ▼
+    ┌─────────────────┐       ┌─────────────────┐
+    │    SERVER 1     │       │    SERVER 2     │
+    │                 │       │                 │
+    │ ┌─────────────┐ │       │ ┌─────────────┐ │
+    │ │ Web Server  │ │       │ │ Web Server  │ │
+    │ │  (Nginx)    │ │       │ │  (Nginx)    │ │
+    │ └──────┬──────┘ │       │ └──────┬──────┘ │
+    │        │        │       │        │        │
+    │        ▼        │       │        ▼        │
+    │ ┌─────────────┐ │       │ ┌─────────────┐ │
+    │ │ Application │ │       │ │ Application │ │
+    │ │   Server    │ │       │ │   Server    │ │
+    │ │             │ │       │ │             │ │
+    │ │ ┌─────────┐ │ │       │ │ ┌─────────┐ │ │
+    │ │ │  Code   │ │ │       │ │ │  Code   │ │ │
+    │ │ │  Base   │ │ │       │ │ │  Base   │ │ │
+    │ │ └─────────┘ │ │       │ │ └─────────┘ │ │
+    │ └──────┬──────┘ │       │ └──────┬──────┘ │
+    │        │        │       │        │        │
+    │        ▼        │       │        ▼        │
+    │ ┌─────────────┐ │       │ ┌─────────────┐ │
+    │ │  Database   │ │       │ │  Database   │ │
+    │ │  (MySQL)    │ │       │ │  (MySQL)    │ │
+    │ │   PRIMARY   │◄┼───────┼─►  REPLICA    │ │
+    │ └─────────────┘ │       │ └─────────────┘ │
+    │                 │       │                 │
+    └─────────────────┘       └─────────────────┘
+                    
+                  Replication
+              (Primary → Replica)
+
+Why Each Element Is Added
+Load Balancer (HAproxy): Distributes incoming traffic between multiple servers. Prevents one server from being overwhelmed and provides redundancy if one server fails.
+Server 2: Adds redundancy and capacity. If Server 1 fails, Server 2 can handle all traffic. Also doubles the processing power for handling more users.
+Two Web Servers: Each server needs its own Nginx to receive and handle HTTP requests independently.
+Two Application Servers: Each server runs its own application instance to process requests. Allows parallel processing of user requests.
+Two Code Bases: Identical copies on both servers so either can handle any request. Must be synchronized during deployments.
+Two Databases (Primary-Replica): Data redundancy and read performance. Primary handles writes, Replica handles reads and serves as backup.
+
+Load Balancer Specifics
+Distribution Algorithm: Round Robin
+Request 1 → Server 1
+Request 2 → Server 2
+Request 3 → Server 1
+Request 4 → Server 2
+... (continues alternating)
+
+Round Robin sends each new request to the next server in rotation. It's simple and works well when both servers have equal capacity.
+
+Other algorithms include:
+Least Connections - Sends to server with fewest active connections
+Weighted - Sends more traffic to more powerful servers
+
+Active-Active vs Active-Passive Setup
+This infrastructure uses Active-Active:
+Active-Active: BOTH servers handle traffic simultaneously. Load balancer distributes requests to both. Better resource utilization and higher capacity.
+Active-Passive: Only ONE server handles traffic. The second server waits idle as a backup. If the active server fails, the passive takes over. Wastes resources but simpler.
+
+Active-Active:                    Active-Passive:
+                                  
+   ┌──► Server 1 (working)           ┌──► Server 1 (working)
+LB─┤                              LB─┤
+   └──► Server 2 (working)           └──► Server 2 (idle/standby)
+
+Database Primary-Replica (Master-Slave) Cluster
+How It Works:
+            WRITES
+               │
+               ▼
+        ┌─────────────┐
+        │   PRIMARY   │
+        │  (Master)   │
+        └──────┬──────┘
+               │
+               │ Replication (automatic sync)
+               ▼
+        ┌─────────────┐
+        │   REPLICA   │
+        │   (Slave)   │
+        └─────────────┘
+               │
+               ▼
+             READS
+
+Primary (Master): Handles ALL write operations (INSERT, UPDATE, DELETE). It's the "source of truth." Changes are replicated to the Replica.
+Replica (Slave): Receives copies of data from Primary. Handles READ operations (SELECT). Cannot accept writes. If Primary fails, can be promoted to Primary.
+
+User creates account (INSERT)→ Primary
+User updates profile (UPDATE)→ Primary
+User views page (SELECT)→ Replica
+Delete a post (DELETE)→ Primary
+
+This reduces load on Primary and speeds up read-heavy applications.
+
+Issues With This Infrastructure
+SPOF - Load Balancer: The load balancer is a single point of failure. If HAproxy crashes, the entire website goes down. Need a second load balancer with failover.
+SPOF - Primary Database: If the Primary database fails, no writes can happen. The Replica can serve reads but the app becomes read-only until Primary recovers or Replica is promoted.
+No Firewall: Servers are exposed directly to the internet. Attackers can probe all ports, attempt exploits, or launch DDoS attacks. Need firewalls to restrict access to only necessary ports (80, 443).
+No HTTPS: Traffic is unencrypted. Passwords, personal data, and session tokens can be intercepted by attackers (man-in-the-middle attacks). Need SSL/TLS certificates.
+No Monitoring: No way to know if servers are overloaded, running out of disk space, or experiencing errors. Problems go unnoticed until users complain. Need monitoring tools (Prometheus, Datadog, etc.).
